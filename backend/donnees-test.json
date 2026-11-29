@@ -1,0 +1,54 @@
+{
+  "_description": "Scénario de test « tout juste souscrit » : abonné, contrat, compteurs créés aujourd'hui (28/11/2026). La règle « un relevé seulement 1 mois après la souscription » interdit tout relevé avant le 28/12/2026. Les identifiants (site_id, tarif_id, abonne_id, contrat_id, compteur_id) sont des références locales à adapter aux vrais ids de votre base.",
+  "site": {
+    "code": "611",
+    "quartier": "Besakoa",
+    "ville": "Toliara"
+  },
+  "tarifs": [
+    {
+      "type_tarif": "Électricité T10",
+      "prix_unitaire": 680,
+      "date_debut": "2026-01-01",
+      "date_fin": null,
+      "description": "Électricité basse tension — usage domestique (kWh)"
+    },
+    {
+      "type_tarif": "Eau domestique",
+      "prix_unitaire": 1150,
+      "date_debut": "2026-01-01",
+      "date_fin": null,
+      "description": "Eau potable — usage domestique (m³)"
+    }
+  ],
+  "abonne": {
+    "numero_abonne": "AB0101",
+    "nom": "RASOA",
+    "prenom": "Mialy",
+    "adresse": "Lot 7 Tsimenatse, Toliara",
+    "telephone": "0334412907",
+    "email": "mialy.rasoa@gmail.com",
+    "site_id": 1
+  },
+  "contrat": {
+    "numero_contrat": "CTR0101",
+    "type_contrat": "Domestique",
+    "date_debut": "2026-11-28",
+    "date_fin": null,
+    "montant": 25000,
+    "statut": "Actif",
+    "abonne_id": 1
+  },
+  "compteurs": [
+    {
+      "numero_compteur": "ELE-11223344",
+      "type_compteur": "Électrique",
+      "marque": "Hexing",
+      "date_installation": "2026-11-28",
+      "statut": "Actif",
+      "contrat_id": 1,
+      "tarif_id": 1
+    }
+  ],
+  "releves": []
+}

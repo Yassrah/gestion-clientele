@@ -262,12 +262,11 @@ export default function Compteurs() {
             </div>
             <div className="form-group">
               <label>Type de compteur</label>
-              <input
-                name="type_compteur"
-                value={form.type_compteur}
-                onChange={handleChange}
-                placeholder="Électricité, Eau..."
-              />
+              <select name="type_compteur" value={form.type_compteur} onChange={handleChange} required>
+                <option value="">-- Sélectionner --</option>
+                <option value="Électrique">Électrique</option>
+                <option value="Eau">Eau</option>
+              </select>
             </div>
             <div className="form-group">
               <label>Marque</label>

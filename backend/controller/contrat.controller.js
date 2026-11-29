@@ -22,7 +22,7 @@ const getAllContrat = async (req, res) => {
 const texte = (v) => (v == null ? '' : String(v).trim());
 
 // Contrôle un contrat (création et modification) ; renvoie { erreur } ou les valeurs nettoyées
-const validerContrat = async (body) => {
+const validerContrat = async (body, isCreation = false) => {
     const numero = texte(body.numero_contrat);
     if (!numero) return { erreur: 'Le numéro de contrat est obligatoire' };
     if (numero.length > 20) return { erreur: 'Le numéro de contrat doit faire 20 caractères maximum' };
@@ -42,6 +42,15 @@ const validerContrat = async (body) => {
 
     if (!body.date_debut || isNaN(new Date(body.date_debut))) {
         return { erreur: 'La date de début est obligatoire' };
+    }
+    // Un nouveau contrat ne peut pas démarrer dans le passé : sinon la règle
+    // « un relevé seulement un mois après la souscription » serait contournable
+    // en antidatant la date de début.
+    if (isCreation) {
+        const aujourdhui = (await db.query('SELECT CURRENT_DATE::text AS d')).rows[0].d;
+        if (String(body.date_debut) < aujourdhui) {
+            return { erreur: `La date de début ne peut pas être antérieure à aujourd'hui (${aujourdhui})` };
+        }
     }
     const dateFin = body.date_fin || null;
     if (dateFin && String(dateFin) < String(body.date_debut)) {
@@ -77,7 +86,7 @@ const repondreErreur = (res, err) => {
 // POST
 const createContrat = async (req, res) => {
     try {
-        const c = await validerContrat(req.body);
+        const c = await validerContrat(req.body, true);
         if (c.erreur) {
             return res.status(400).json({ message: c.erreur });
         }

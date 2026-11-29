@@ -3,6 +3,7 @@ import { useImpressionFacture } from '../hooks/useImpressionFacture'
 import { releveService } from '../services/releve.service'
 import { contratService } from '../services/contrat.service'
 import { compteurService } from '../services/compteur.service'
+import { abonneService } from '../services/abonne.service'
 import Pagination, { usePagination } from '../components/Pagination'
 import Alert from '../components/Alert'
 import FiltreSite, { correspondSite } from '../components/FiltreSite'
@@ -11,7 +12,7 @@ import Modal from '../components/Modal'
 import { formatDate, formatMoney, formatNombre, toInputDate } from '../utils/format'
 
 const emptyForm = {
-  contrat_id: '',
+  abonne_id: '',
   compteur_id: '',
   date_releve: '',
   ancien_index: '',
@@ -20,6 +21,7 @@ const emptyForm = {
 
 export default function Releves() {
   const [releves, setReleves] = useState([])
+  const [abonnes, setAbonnes] = useState([])
   const [contrats, setContrats] = useState([])
   const [compteurs, setCompteurs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -46,12 +48,14 @@ export default function Releves() {
   const load = async () => {
     try {
       setLoading(true)
-      const [r, c, cp] = await Promise.all([
+      const [r, a, c, cp] = await Promise.all([
         releveService.getAll(),
+        abonneService.getAll(),
         contratService.getAll(),
         compteurService.getAll(),
       ])
       setReleves(r)
+      setAbonnes(a)
       setContrats(c)
       setCompteurs(cp)
     } catch (err) {
@@ -70,8 +74,12 @@ export default function Releves() {
 
   const openEdit = (r) => {
     setEditing(r)
+    const compteur = compteurs.find((c) => String(c.id) === String(r.compteur_id))
+    const contrat = compteur
+      ? contrats.find((c) => String(c.id) === String(compteur.contrat_id))
+      : null
     setForm({
-      contrat_id: r.contrat_id || '',
+      abonne_id: contrat ? String(contrat.abonne_id) : '',
       compteur_id: r.compteur_id || '',
       date_releve: toInputDate(r.date_releve),
       ancien_index: r.ancien_index ?? '',
@@ -85,35 +93,36 @@ export default function Releves() {
     setForm({ ...form, [e.target.name]: e.target.value })
   }
 
-  // Changer de contrat retire un compteur qui n'en fait pas partie
-  const handleContratChange = (e) => {
+  // Changer d'abonné retire un compteur qui ne lui appartient pas
+  const handleAbonneChange = (e) => {
     const compteur = compteurs.find((c) => String(c.id) === String(form.compteur_id))
-    const garde = compteur && String(compteur.contrat_id) === e.target.value
+    const contrat = compteur ? contrats.find((c) => String(c.id) === String(compteur.contrat_id)) : null
+    const garde = contrat && String(contrat.abonne_id) === e.target.value
     setForm({
       ...form,
-      contrat_id: e.target.value,
+      abonne_id: e.target.value,
       compteur_id: garde ? form.compteur_id : '',
     })
   }
 
-  // Le choix d'un compteur renseigne son contrat
   const handleCompteurChange = (e) => {
-    const compteur = compteurs.find((c) => String(c.id) === e.target.value)
     setForm({
       ...form,
       compteur_id: e.target.value,
-      contrat_id: compteur?.contrat_id ? String(compteur.contrat_id) : form.contrat_id,
     })
   }
 
-  // Nouveau relevé : seulement les contrats actifs et les compteurs en service (règle du serveur)
+  // Nouveau relevé : seulement les compteurs en service (règle du serveur)
   const estActif = (statut) => !statut || statut === 'Actif'
-  const contratsProposes = editing ? contrats : contrats.filter((c) => estActif(c.statut))
   const compteursProposes = editing ? compteurs : compteurs.filter((c) => estActif(c.statut))
 
-  // Compteurs proposés : ceux du contrat sélectionné
-  const compteursDuContrat = form.contrat_id
-    ? compteursProposes.filter((c) => String(c.contrat_id) === String(form.contrat_id))
+  // Compteurs proposés : ceux de l'abonné sélectionné (via ses contrats)
+  const compteursDeAbonne = form.abonne_id
+    ? compteursProposes.filter((c) =>
+        contrats.some(
+          (ct) => String(ct.id) === String(c.contrat_id) && String(ct.abonne_id) === String(form.abonne_id)
+        )
+      )
     : compteursProposes
 
   // Relevé précédent du même compteur (même ordre que le serveur : date puis id).
@@ -191,6 +200,7 @@ export default function Releves() {
     }
   }
   const paginationAbonne = usePagination(relevesAbonne || [], relevesAbonne)
+
   const relevesDuSite = releves.filter((r) => correspondSite(r, filtreSite))
   const pagination = usePagination(relevesDuSite, releves.length + '|' + filtreSite)
   return (
@@ -396,17 +406,17 @@ export default function Releves() {
           {error && <Alert type="error" message={error} />}
           <form id="releve-form" className="form-grid" onSubmit={handleSubmit}>
             <div className="form-group">
-              <label>Contrat *</label>
+              <label>Abonné *</label>
               <select
-                name="contrat_id"
-                value={form.contrat_id}
-                onChange={handleContratChange}
+                name="abonne_id"
+                value={form.abonne_id}
+                onChange={handleAbonneChange}
                 required
               >
                 <option value="">-- Sélectionner --</option>
-                {contratsProposes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.numero_contrat}
+                {abonnes.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nom} {a.prenom} ({a.numero_abonne})
                   </option>
                 ))}
               </select>
@@ -420,7 +430,7 @@ export default function Releves() {
                 required
               >
                 <option value="">-- Sélectionner --</option>
-                {compteursDuContrat.map((c) => (
+                {compteursDeAbonne.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.numero_compteur}
                   </option>

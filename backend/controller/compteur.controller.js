@@ -26,8 +26,13 @@ const validerCompteur = async (body) => {
         return { erreur: 'Le numéro de compteur est obligatoire' };
     }
 
-    if (!body.contrat_id) {
+    const contratId = Number(body.contrat_id);
+    if (!Number.isInteger(contratId) || contratId <= 0) {
         return { erreur: 'Le contrat est obligatoire' };
+    }
+    const contrat = await db.query('SELECT id FROM contrat WHERE id = $1', [contratId]);
+    if (contrat.rows.length === 0) {
+        return { erreur: 'Contrat introuvable' };
     }
 
     const tarifId = Number(body.tarif_id);
@@ -50,7 +55,7 @@ const validerCompteur = async (body) => {
         marque: body.marque || null,
         date_installation: body.date_installation || null,
         statut,
-        contrat_id: Number(body.contrat_id),
+        contrat_id: contratId,
         tarif_id: tarifId
     };
 };
@@ -59,6 +64,10 @@ const repondreErreur = (res, error, message) => {
     // 23505 : numéro de compteur déjà utilisé
     if (error.code === '23505') {
         return res.status(400).json({ message: 'Ce numéro de compteur existe déjà' });
+    }
+    // 23503 : clé étrangère manquante (contrat ou tarif)
+    if (error.code === '23503') {
+        return res.status(400).json({ message: 'Contrat ou tarif introuvable' });
     }
     console.error(error);
     res.status(500).json({ message, error: error.message });

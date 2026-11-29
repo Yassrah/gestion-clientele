@@ -139,6 +139,10 @@ const prepareReleve = async (client, body, id) => {
     const compteur = (await client.query(
         `SELECT cp.id, cp.contrat_id, cp.numero_compteur, cp.statut,
                 c.numero_contrat, c.statut AS statut_contrat,
+                c.date_debut,
+                to_char(c.date_debut + INTERVAL '1 month', 'DD/MM/YYYY') AS date_releve_min,
+                to_char(c.date_debut, 'DD/MM/YYYY') AS date_debut_txt,
+                ($2::date >= c.date_debut + INTERVAL '1 month') AS souscription_ok,
                 t.id AS tarif_id, t.type_tarif, t.date_debut AS tarif_debut, t.date_fin AS tarif_fin,
                 ($2::date >= t.date_debut AND (t.date_fin IS NULL OR $2::date <= t.date_fin)) AS tarif_valide
          FROM compteur cp
@@ -152,9 +156,16 @@ const prepareReleve = async (client, body, id) => {
         throw new ReleveInvalide('Compteur introuvable');
     }
 
-    // Nouveaux relevés uniquement sur un contrat actif et un compteur en service
+    // Nouveaux relevés uniquement sur un contrat actif, un compteur en service
+    // et au moins un mois après la souscription du contrat
     // (la correction d'un relevé existant reste possible)
     if (id === ID_MAX) {
+        if (!compteur.souscription_ok) {
+            throw new ReleveInvalide(
+                `Aucun relevé possible avant le ${compteur.date_releve_min} : ` +
+                `contrat ${compteur.numero_contrat} souscrit le ${compteur.date_debut_txt} (un mois minimum)`
+            );
+        }
         if (!contratActif(compteur.statut_contrat)) {
             throw new ReleveInvalide(
                 `Le contrat ${compteur.numero_contrat} est « ${compteur.statut_contrat} » : aucun nouveau relevé n'est possible`

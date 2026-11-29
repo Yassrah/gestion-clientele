@@ -62,7 +62,9 @@ export default function Contrats() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    // La date de début d'un nouveau contrat est aujourd'hui (elle ne peut pas
+    // être antidatée, cf. règle « un relevé un mois après la souscription »)
+    setForm({ ...emptyForm, date_debut: toInputDate(new Date()) })
     setError('')
     setShowModal(true)
   }
@@ -292,6 +294,7 @@ export default function Contrats() {
                 name="date_debut"
                 value={form.date_debut}
                 onChange={handleChange}
+                min={editing ? undefined : toInputDate(new Date())}
                 required
               />
             </div>
